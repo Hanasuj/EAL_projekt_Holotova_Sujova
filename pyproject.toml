@@ -11,6 +11,10 @@ dependencies = [
     "pandas>=2.2",
     "networkx>=3.3",
     "pytest>=8",
+    "clarabel",
+    "osqp",
+    "scs",
+    "tifffile",
     # Hotové black-box optimalizátory pro simulační úlohu (CMA-ES,
     # TPE/bayesovská optimalizace). V řešiči black-box soutěže (blackbox/solve.py) jsou
     # zakázané, viz pravidla soutěže. Další knihovny si přidejte `uv add …`.
