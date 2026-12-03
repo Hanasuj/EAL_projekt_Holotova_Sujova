@@ -1,0 +1,23 @@
+{
+  "reseni": [
+    6.384804641450339,
+    32.198269434480366,
+    13.208864492054676,
+    119.05421782113989
+  ],
+  "metoda": "bayes/davky",
+  "seed": 14,
+  "instance": 0,
+  "rozpocet": 40,
+  "nastavenie": {
+    "kappa": 2.0,
+    "repliky": 0
+  },
+  "odhad_vytazku": 367.7995226738839,
+  "kontrola": {
+    "hodnota": -378.4953473305483,
+    "poruseni": 0.0,
+    "pravda": 378.4953473305483,
+    "podiel": 0.9614912958326739
+  }
+}
