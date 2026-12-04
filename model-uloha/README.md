@@ -28,19 +28,19 @@ Verzie knižníc, časy krokov a hlavné čísla z posledného behu sú vo [`vys
 
 ## Model
 
-Neznámou je ostrý obraz $x \in \mathbb{R}^{48\times48}$ vo fotónoch na pixel, vektorizovaný po riadkoch ($n = 2\,304$). Meranie $y \in \mathbb{R}^{64\times64}$ ($m = 4\,096$) modelujeme ako $y \sim \text{Poisson}(Hx + b)$ so známym pozadím $b = 20$.
+Neznámou je ostrý obraz $x \in \mathbb{R}^{48\times48}$ vo fotónoch na pixel, vektorizovaný po riadkoch ($n = 2304$). Meranie $y \in \mathbb{R}^{64\times64}$ ($m = 4096$) modelujeme ako $y \sim \text{Poisson}(Hx + b)$ so známym pozadím $b = 20$.
 
-$H$ je plná 2D konvolúcia s gaussovskou PSF (σ = 2,5, jadro 17 × 17, $r = \lceil 3\sigma\rceil = 8$, súčet 1), takže $x_{pq}$ leží pod $y_{p+8,q+8}$ a súčet stĺpcov je 1 (fotóny sa zachovávajú). $D$ sú prvé diferencie medzi susednými pixelmi vnútri výrezu, vertikálne aj horizontálne ($4\,512$ riadkov); konštantný obraz netrestá. Na pravde dáva model χ²/pixel = 1,028 pri očakávanej hodnote $1 \pm 0{,}022$, model posunutý o pixel 1,338 ([`krok2_model.md`](vystupy/krok2_model.md)). Singulárne čísla $H$ idú od 0,98 po 2,4·10⁻⁸, podmienenosť je 4·10⁷, takže bez regularizácie sa šum zosilní o niekoľko rádov.
+$H$ je plná 2D konvolúcia s gaussovskou PSF (σ = 2,5, jadro 17 × 17, $r = \lceil 3\sigma\rceil = 8$, súčet 1), takže $x_{pq}$ leží pod $y_{p+8,q+8}$ a súčet stĺpcov je 1 (fotóny sa zachovávajú). $D$ sú prvé diferencie medzi susednými pixelmi vnútri výrezu, vertikálne aj horizontálne ($4512$ riadkov); konštantný obraz netrestá. Na pravde dáva model χ²/pixel = 1,028 pri očakávanej hodnote $1 \pm 0{,}022$, model posunutý o pixel 1,338 ([`krok2_model.md`](vystupy/krok2_model.md)). Singulárne čísla $H$ idú od 0,98 po 2,4·10⁻⁸, podmienenosť je 4·10⁷, takže bez regularizácie sa šum zosilní o niekoľko rádov.
 
 Základný model je Tichonovova dekonvolúcia bez obmedzení:
 
 $$
-\min_{x}\; f_\lambda(x) = \|Hx - (y-b)\|_2^2 + \lambda\,\|Dx\|_2^2 .
+\min_{x}\  f_\lambda(x) = \Vert Hx - (y-b)\Vert_2^2 + \lambda\ \Vert Dx\Vert_2^2 .
 $$
 
 Cieľ je kvadratický s Hessiánom $2(H^\top H + \lambda D^\top D)$, ktorý je kladne definitný, lebo $H$ má plnú stĺpcovú hodnosť. Úloha je teda konvexná s jediným minimom, ktoré spĺňa normálne rovnice $(H^\top H + \lambda D^\top D)\hat x_\lambda = H^\top (y - b)$. Riešime ich Choleskyho rozkladom. Orez zo cvičenia je $\max(\hat x_\lambda, 0)$ po zložkách, teda úprava po výpočte, nie riešenie nejakej úlohy.
 
-Upravený model má ten istý cieľ a obmedzenie $x \ge 0$. Cieľ je konvexný a množina $\{x \ge 0\}$ je prienik polpriestorov, teda konvexná, takže ide o konvexný kvadratický program s jediným optimom. Optimum charakterizujú KKT podmienky
+Upravený model má ten istý cieľ a obmedzenie $x \ge 0$. Cieľ je konvexný a množina $\lbrace x \ge 0\rbrace$ je prienik polpriestorov, teda konvexná, takže ide o konvexný kvadratický program s jediným optimom. Optimum charakterizujú KKT podmienky
 
 $$
 \nabla f_\lambda(\hat x) = \mu,\quad \hat x \ge 0,\quad \mu \ge 0,\quad \mu_i \hat x_i = 0,
@@ -95,7 +95,7 @@ Nezápornosť zmenší najlepšie λ dva- až štvornásobne (pre pozadie 7,5-kr
 
 ## Kontroly
 
-Optimalitu nezáporného modelu kontrolujem kódom nezávislým od CVXPY ([`krok7_kontrola_optimality.md`](vystupy/krok7_kontrola_optimality.md)). Hodnota cieľa prepočítaná v numpy sa so solverom zhoduje na všetkých 33 λ. KKT podmienky (relatívne k mierke gradientu) sú splnené: prípustnosť presne, komplementarita do 8·10⁻⁹, projektovaný gradient do 1,7·10⁻⁴. Ako certifikát počítam duálnu medzeru: z $\mu = \max(\nabla f(\hat x), 0)$ dostanem Lagrangeovu dolnú hranicu $q(\mu) \le p^*$, takže $f(\hat x) - p^* \le f(\hat x) - q(\mu)$. Pre Clarabel je relatívna medzera do 10⁻⁸. Pri piatich λ som úlohu vyriešil aj OSQP (iná metóda, ADMM) a `scipy.optimize.lsq_linear` mimo CVXPY ako $\min\|[H;\sqrt\lambda D]x - [y-b;0]\|^2$ s $x\ge0$. Ciele sa zhodujú na 8 až 9 platných cifier.
+Optimalitu nezáporného modelu kontrolujem kódom nezávislým od CVXPY ([`krok7_kontrola_optimality.md`](vystupy/krok7_kontrola_optimality.md)). Hodnota cieľa prepočítaná v numpy sa so solverom zhoduje na všetkých 33 λ. KKT podmienky (relatívne k mierke gradientu) sú splnené: prípustnosť presne, komplementarita do 8·10⁻⁹, projektovaný gradient do 1,7·10⁻⁴. Ako certifikát počítam duálnu medzeru: z $\mu = \max(\nabla f(\hat x), 0)$ dostanem Lagrangeovu dolnú hranicu $q(\mu) \le p^{\ast}$, takže $f(\hat x) - p^{\ast} \le f(\hat x) - q(\mu)$. Pre Clarabel je relatívna medzera do 10⁻⁸. Pri piatich λ som úlohu vyriešil aj OSQP (iná metóda, ADMM) a `scipy.optimize.lsq_linear` mimo CVXPY ako $\min\Vert[H;\sqrt\lambda D]x - [y-b;0]\Vert^2$ s $x\ge0$. Ciele sa zhodujú na 8 až 9 platných cifier.
 
 Orezané riešenie optimom nie je. Je prípustné, ale stacionaritu porušuje až o 41 % mierky gradientu, cieľ má o 0,1 až 526 % vyšší a relatívna duálna medzera je 0,05 až 3,1.
 
@@ -105,7 +105,7 @@ V testoch (`tests/test_pokazene_riesenia.py`) je referenčné optimum a deväť 
 
 ## Voľba λ bez pravdy
 
-Porovnal som tri pravidlá, ktoré používajú len $y$, $b$, $H$ a $D$ ([`krok8_volba_lambda.md`](vystupy/krok8_volba_lambda.md)). Princíp diskrepancie volí λ tak, aby $\|H\hat x_\lambda - (y-b)\|^2 = \sum y$, lebo pri Poissonovom šume je rozptyl rovný strednej hodnote. Fit rastie s λ, takže pre nezáporný model stačí bisekcia so siedmimi riešeniami. L-krivka hľadá bod najväčšej krivosti krivky $(\log\text{fit}, \log\|Dx\|^2)$. GCV minimalizuje $m\,\|r_\lambda\|^2 / (m - \operatorname{tr} A_\lambda)^2$, kde $\operatorname{tr}A_\lambda$ je efektívny počet parametrov; pri Tichonovovi $A_\lambda = H(H^\top H+\lambda D^\top D)^{-1}H^\top$, pri nezápornom modeli počítam stopu len cez nenulové pixely, kde je riešenie lokálne lineárne v dátach.
+Porovnal som tri pravidlá, ktoré používajú len $y$, $b$, $H$ a $D$ ([`krok8_volba_lambda.md`](vystupy/krok8_volba_lambda.md)). Princíp diskrepancie volí λ tak, aby $\Vert H\hat x_\lambda - (y-b)\Vert^2 = \sum y$, lebo pri Poissonovom šume je rozptyl rovný strednej hodnote. Fit rastie s λ, takže pre nezáporný model stačí bisekcia so siedmimi riešeniami. L-krivka hľadá bod najväčšej krivosti krivky $(\log\text{fit}, \log\Vert Dx\Vert^2)$. GCV minimalizuje $m\ \Vert r_\lambda\Vert^2 / (m - \mathrm{tr} A_\lambda)^2$, kde $\mathrm{tr}A_\lambda$ je efektívny počet parametrov; pri Tichonovovi $A_\lambda = H(H^\top H+\lambda D^\top D)^{-1}H^\top$, pri nezápornom modeli počítam stopu len cez nenulové pixely, kde je riešenie lokálne lineárne v dátach.
 
 | model | pravidlo | λ | chyba jasu | strata jasu | RMSE | strata RMSE |
 |---|---|---|---|---|---|---|
@@ -145,7 +145,7 @@ Otázka: ako sa zmení jas jadier, keď je pozadie odhadnuté o 5 alebo 10 % ved
 
 ![Experiment s pozadím](vystupy/krok9_pozadie.png)
 
-Chyba pozadia o 1 foton/px je 4 096 fotónov v celom meraní, čo je 9 % signálu jadier. Chyba 10 % preto posunie jas jadier o 9 až 15 %, viac než celá chyba modelu. Tichonov je v dátach lineárny, $\hat x(\hat b) = \hat x(b) - (\hat b - b)\,u$ s $u = (H^\top H+\lambda D^\top D)^{-1}H^\top\mathbf 1$, a predpovedaná zmena biasu ±9,07 % sedí s výpočtom presne. Nezáporný model je citlivejší a nesymetrický (+10,8 % a −12,9 %): pri nadhodnotenom pozadí nemôže chýbajúce fotóny pokryť zápornými hodnotami na pozadí, a tak ich berie z jadier. Keď je $b \ge 0$ ďalšia premenná, cieľ ostáva konvexný kvadratický. Pozadie sa dá odhadnúť vďaka okrajom plnej konvolúcie a nulám v $x$; nezáporný model ho odhadne na 19,74 s chybou jasu 4,8 % (so známym pozadím 4,3 %).
+Chyba pozadia o 1 foton/px je 4 096 fotónov v celom meraní, čo je 9 % signálu jadier. Chyba 10 % preto posunie jas jadier o 9 až 15 %, viac než celá chyba modelu. Tichonov je v dátach lineárny, $\hat x(\hat b) = \hat x(b) - (\hat b - b)\ u$ s $u = (H^\top H+\lambda D^\top D)^{-1}H^\top\mathbf 1$, a predpovedaná zmena biasu ±9,07 % sedí s výpočtom presne. Nezáporný model je citlivejší a nesymetrický (+10,8 % a −12,9 %): pri nadhodnotenom pozadí nemôže chýbajúce fotóny pokryť zápornými hodnotami na pozadí, a tak ich berie z jadier. Keď je $b \ge 0$ ďalšia premenná, cieľ ostáva konvexný kvadratický. Pozadie sa dá odhadnúť vďaka okrajom plnej konvolúcie a nulám v $x$; nezáporný model ho odhadne na 19,74 s chybou jasu 4,8 % (so známym pozadím 4,3 %).
 
 ## Otázky na zamyslenie
 
