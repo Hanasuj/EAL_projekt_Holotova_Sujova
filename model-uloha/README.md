@@ -131,7 +131,9 @@ Pre nezáporný model je zvolené GCV. Je najstabilnejšie, nepotrebuje odhad š
 
 ## Vlastný experiment
 
-Otázka: ako sa zmení jas jadier, keď je pozadie odhadnuté o 5 alebo 10 % vedľa ($\hat b$ = 18, 19, 21, 22), je nezáporný model citlivejší ako Tichonov a pomôže, keď bude pozadie neznámou? Dáta aj λ (najlepšie pre jas) sú pevné, mení sa len odčítané $\hat b$ ([`krok9_pozadie.md`](vystupy/krok9_pozadie.md)).
+**Otázka: ako sa zmení jas jadier, keď je pozadie odhadnuté o 5 alebo 10 % vedľa ($\hat b$ = 18, 19, 21, 22), je nezáporný model citlivejší ako Tichonov a pomôže, keď bude pozadie neznámou?**
+
+Dáta aj λ (najlepšie pre jas) sú pevné, mení sa len odčítané $\hat b$ ([`krok9_pozadie.md`](vystupy/krok9_pozadie.md)).
 
 | chyba jasu / bias | b̂ = 18 | 19 | 20 | 21 | 22 |
 |---|---|---|---|---|---|
@@ -149,11 +151,17 @@ Chyba pozadia o 1 fotón/px je 4 096 fotónov v celom meraní, čo je 9 % signá
 
 ## Otázky na zamyslenie
 
-Kde ležia záporné fotóny a čomu orez pomôže? Takmer všetky (97 %) sú na pozadí, väčšina v páse 1 až 3 px okolo jadier. Sú to zákmity lineárneho odhadu pri ostrých hranách jadier na nulovom pozadí, menšia časť je pri okraji výrezu. Orez zlepší vzhľad pozadia, ale len napoly, lebo kladná časť zákmitov ostane. Jas jadier nezlepší, falošný jas na pozadí zvýši z −830 na 4 119 fotónov a optimom nie je. Keby masky jadier zasahovali do pásu zákmitov, orez by jas systematicky nadhodnotil.
+**Kde ležia záporné fotóny a čomu orez pomôže?**
 
-Na čom stojí prínos nezápornosti? Na tom, že pravda je riedka (64 % nulových pixelov) a jadrá majú ostré hrany, takže obmedzenie je aktívne na veľkej časti obrazu a dodáva informáciu, ktorú hladkostný trest nemá. Druhý predpoklad je presne známe pozadie. Prínos by bol menší pri hustej snímke s málom pozadia alebo s difúznym signálom medzi jadrami, pri vysokom pozadí, kde šum $\sqrt b$ prekryje signál, pri hladkom objekte alebo užšej PSF (menej zákmitov) a pri zle odhadnutom pozadí, ak sa neodhaduje spolu s $x$ (pri $\hat b = 22$ je nezáporný model horší ako Tichonov).
+Takmer všetky (97 %) sú na pozadí, väčšina v páse 1 až 3 px okolo jadier. Sú to zákmity lineárneho odhadu pri ostrých hranách jadier na nulovom pozadí, menšia časť je pri okraji výrezu. Orez zlepší vzhľad pozadia, ale len napoly, lebo kladná časť zákmitov ostane. Jas jadier nezlepší, falošný jas na pozadí zvýši z −830 na 4 119 fotónov a optimom nie je. Keby masky jadier zasahovali do pásu zákmitov, orez by jas systematicky nadhodnotil.
 
-Ako spoznať dobré λ bez pravdy? Normované rezíduá $(y - H\hat x - b)/\sqrt{H\hat x + b}$ majú vyzerať ako šum: χ²/pixel okolo 1 a v mape rezíduí žiadne obrysy jadier (obrysy znamenajú príliš veľké λ, χ² výrazne pod 1 príliš malé). Výsledok sa nemá výrazne meniť pri malej zmene λ ani pri novej realizácii šumu a súčet $\hat x$ má sedieť so $\sum(y-b)$. Pravidlá pre model s obmedzením a bez neho neplatia rovnako. Pri nezápornom modeli je fit v λ ešte plochší, takže diskrepancia je menej stabilná, a GCV je len aproximácia cez nenulové pixely. Najlepšie λ sa medzi modelmi líši dva- až štvornásobne, takže λ z Tichonova sa nedá prebrať.
+**Na čom stojí prínos nezápornosti?**
+
+Na tom, že pravda je riedka (64 % nulových pixelov) a jadrá majú ostré hrany, takže obmedzenie je aktívne na veľkej časti obrazu a dodáva informáciu, ktorú hladkostný trest nemá. Druhý predpoklad je presne známe pozadie. Prínos by bol menší pri hustej snímke s málom pozadia alebo s difúznym signálom medzi jadrami, pri vysokom pozadí, kde šum $\sqrt b$ prekryje signál, pri hladkom objekte alebo užšej PSF (menej zákmitov) a pri zle odhadnutom pozadí, ak sa neodhaduje spolu s $x$ (pri $\hat b = 22$ je nezáporný model horší ako Tichonov).
+
+**Ako spoznať dobré λ bez pravdy?**
+
+Normované rezíduá $(y - H\hat x - b)/\sqrt{H\hat x + b}$ majú vyzerať ako šum: χ²/pixel okolo 1 a v mape rezíduí žiadne obrysy jadier (obrysy znamenajú príliš veľké λ, χ² výrazne pod 1 príliš malé). Výsledok sa nemá výrazne meniť pri malej zmene λ ani pri novej realizácii šumu a súčet $\hat x$ má sedieť so $\sum(y-b)$. Pravidlá pre model s obmedzením a bez neho neplatia rovnako. Pri nezápornom modeli je fit v λ ešte plochší, takže diskrepancia je menej stabilná, a GCV je len aproximácia cez nenulové pixely. Najlepšie λ sa medzi modelmi líši dva- až štvornásobne, takže λ z Tichonova sa nedá prebrať.
 
 ## Zmeny oproti zadaniu
 
