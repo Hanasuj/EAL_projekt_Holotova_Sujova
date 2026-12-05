@@ -4,10 +4,13 @@ Spustenie z koreňa repozitára:
 
 ```
 uv sync
-uv run python model-uloha/reseni.py               # všetky výstupy do model-uloha/vystupy/ (s cache asi 50 s)
-uv run python model-uloha/reseni.py --prepocitat  # aj riešenia CVXPY znova (asi 25 min)
-uv run pytest model-uloha                         # 57 testov, asi 22 s
+uv run python model-uloha/reseni.py               # všetky výstupy do model-uloha/vystupy/
+uv run python model-uloha/reseni.py --prepocitat  # aj uložené riešenia CVXPY znova
+uv run python model-uloha/m03/doplnky.py          # len kroky 10 až 12 (bez CVXPY, asi 7 min)
+uv run pytest model-uloha
 ```
+
+Riešenia CVXPY sa ukladajú do `vystupy/cache/`, ktorý v repozitári nie je. Prvý beh na čistom stroji ich preto počíta (kroky 1 až 9 asi 25 min), ďalšie behy ich načítajú (asi 50 s). Kroky 10 až 12 sa počítajú vždy a trvajú asi 7 min.
 
 Verzie knižníc, časy krokov a hlavné čísla z posledného behu sú vo [`vystupy/suhrn.md`](vystupy/suhrn.md).
 
@@ -22,6 +25,10 @@ Verzie knižníc, časy krokov a hlavné čísla z posledného behu sú vo [`vys
 | `m03/kontroly.py` | KKT, duálna medzera, riešenie cez `lsq_linear` |
 | `m03/volba_lambda.py` | diskrepancia, L-krivka, GCV |
 | `m03/pozadie.py` | experiment s pozadím, pozadie ako neznáma |
+| `m03/aktivna_mnozina.py` | vlastný riešič nezáporného modelu bez CVXPY (aktívna množina) |
+| `m03/richardson_lucy.py` | Richardsonova–Lucyho iterácia |
+| `m03/doplnky.py` | kroky 10 až 12: RL, iné podmienky, robustnosť voľby λ |
+| `docs/` | pracovné podklady v angličtine (rozbor zadania) |
 | `reseni.py` | prepočíta všetky výstupy |
 | `tests/` | testy |
 | `vystupy/` | grafy a tabuľky, v `vystupy/cache/` uložené riešenia CVXPY |
@@ -46,7 +53,10 @@ $$
 \nabla f_\lambda(\hat x) = \mu,\quad \hat x \ge 0,\quad \mu \ge 0,\quad \mu_i \hat x_i = 0,
 $$
 
-čiže na pixeloch s $\hat x_i > 0$ je gradient nulový a na pixeloch s $\hat x_i = 0$ nezáporný. Riešime ho v CVXPY so solverom Clarabel, λ je `cp.Parameter`, aby sa problém zostavil iba raz. Jedno riešenie trvá asi 22 s, preto sa 33 hodnôt λ od 10⁻⁴ do 1 ukladá do `vystupy/cache/`.
+čiže na pixeloch s $\hat x_i > 0$ je gradient nulový a na pixeloch s $\hat x_i = 0$ nezáporný.
+
+Keďže cieľ je kvadratický s minimom $\hat x_T$ (Tichonov) a $Q = H^\top H + \lambda D^\top D$, pre každé $x$ platí $f_\lambda(x) = f_\lambda(\hat x_T) + (x - \hat x_T)^\top Q\,(x - \hat x_T)$. Nezáporné optimum je teda projekcia Tichonovovho riešenia na množinu $\{x \ge 0\}$ v norme danej maticou $Q$, kým orez je projekcia v obyčajnej euklidovskej norme. Z toho hneď plynie $f(\text{Tichonov}) \le f(\text{nezáporný}) \le f(\text{orez})$ a aj to, prečo orez optimom nie je: $Q$ viaže susedné pixely, takže po vynulovaní záporného pixelu sa majú zmeniť aj jeho susedia.
+ Riešime ho v CVXPY so solverom Clarabel, λ je `cp.Parameter`, aby sa problém zostavil iba raz. Jedno riešenie trvá asi 22 s, preto sa 33 hodnôt λ od 10⁻⁴ do 1 ukladá do `vystupy/cache/`.
 
 Ako hlavnú metriku som zvolil priemernú absolútnu relatívnu chybu integrovaného jasu 19 jadier (súčet $x$ cez masku jadra), lebo jas jadra je úmerný množstvu DNA a práve ten laboratórium zapisuje. K tomu sledujem maximálnu chybu a bias jasu, RMSE celého obrazu, v jadrách a na pozadí a súčet $x$ na pozadí (v pravde 76 fotónov), ktorý ukazuje falošný jas. Pravdu používa iba vyhodnotenie. Pre každú metriku hľadám aj λ najlepšie podľa pravdy (orákulum) ako referenciu.
 
@@ -91,6 +101,8 @@ Prínos je hlavne na pozadí a v jase jadier. RMSE pozadia klesne z 8,6 na 2,6 a
 
 Orez jasu jadier nepomôže, lebo záporné hodnoty ležia mimo masiek. Zmaže zápornú časť zákmitov okolo jadier, kladnú nechá, takže pozadiu pridá fotóny a jas v maskách sa nezmení. Nezáporný model zákmity vôbec nevytvorí a fotóny, ktoré by Tichonov rozložil do zákmitov, umiestni tam, kde ich dáta vysvetlia najlepšie, teda do jadier.
 
+Úzke optimum Tichonova pre jas je v skutočnosti miesto, kde sa vyrušia dve chyby. Pri malom λ jas jadier nadhodnocuje (bias +6,7 % pri λ = 10⁻³, kladný náprotivok záporných zákmitov okolo jadier), pri veľkom ho rozmazanie podhodnocuje (−12,4 % pri λ = 10⁻¹) a minimum chyby leží tam, kde bias mení znamienko (−0,8 % pri λ = 2,4·10⁻²). Nezáporný model zákmity nemá, jeho bias je pri malom λ stále okolo −2 % ([`krok4_metriky_sweep.csv`](vystupy/krok4_metriky_sweep.csv), [`krok5_nezaporny_sweep.csv`](vystupy/krok5_nezaporny_sweep.csv)).
+
 Nezápornosť zmenší najlepšie λ dva- až štvornásobne (pre pozadie 7,5-krát). Obmedzenie samo potláča šum na pozadí, kde je pravda nulová, a hladkostný trest môže byť slabší, takže jadrá ostanú ostrejšie. Rozsah λ s dobrou chybou jasu je pritom asi desaťkrát širší.
 
 ## Kontroly
@@ -127,7 +139,30 @@ Jedna inštancia nestačí, preto som pravidlá skúsil aj na nových realizáci
 
 ![Robustnosť voľby λ](vystupy/krok8_robustnost.png)
 
-Pre nezáporný model volím GCV. Je najstabilnejšie, nepotrebuje odhad šumu a menšie λ, ku ktorému mierne ťahá, tu takmer neškodí, lebo chyba jasu nezáporného modelu je v λ plochá. Na nových realizáciách má mediánovú chybu jasu 5,0 % (orákulum 4,5 %), čo je stále menej ako Tichonov s orákulom (6,3 %). Pre Tichonov je GCV dobré, ak ide o obraz (medián straty RMSE 2 %), pre jas jadier dobré pravidlo nemá, lebo najlepšie λ pre jas a pre RMSE sa líšia asi šesťkrát. Diskrepancia je nestabilná, lebo energia šumu sama kolíše o 2,5 % a fit sa pri malom λ mení pomaly, takže odchýlka šumu o jednu smerodajnú odchýlku posunie λ až o dekádu. L-krivka tu nemá ostrý roh a vždy volí príliš veľké λ.
+V tomto menšom pokuse vychádza pre nezáporný model najlepšie GCV (na 20 realizáciách nižšie ho dopĺňam poistkou). Je najstabilnejšie, nepotrebuje odhad šumu a menšie λ, ku ktorému mierne ťahá, tu takmer neškodí, lebo chyba jasu nezáporného modelu je v λ plochá. Na nových realizáciách má mediánovú chybu jasu 5,0 % (orákulum 4,5 %), čo je stále menej ako Tichonov s orákulom (6,3 %). Pre Tichonov je GCV dobré, ak ide o obraz (medián straty RMSE 2 %), pre jas jadier dobré pravidlo nemá, lebo najlepšie λ pre jas a pre RMSE sa líšia asi šesťkrát. Diskrepancia je nestabilná, lebo energia šumu sama kolíše o 2,5 % a fit sa pri malom λ mení pomaly, takže odchýlka šumu o jednu smerodajnú odchýlku posunie λ až o dekádu. L-krivka tu nemá ostrý roh a vždy volí príliš veľké λ.
+
+### Robustnosť na 20 realizáciách a poistka pre GCV
+
+Šesť až desať realizácií je málo, preto krok 12 opakuje porovnanie na 20 realizáciách s vlastným riešičom (aktívna množina, jedno λ za desatiny sekundy, KKT skontrolované pri každom riešení; mriežka 19 hodnôt λ). Strata jasu oproti orákulu ([`krok12_robustnost.md`](vystupy/krok12_robustnost.md)):
+
+| model | pravidlo | medián λ | medián chyby jasu | strata jasu, medián / max | strata RMSE, medián / max |
+|---|---|---|---|---|---|
+| Tichonov | diskrepancia | 3,2·10⁻² | 7,0 % | +7 % / +59 % | +10 % / +16 % |
+| Tichonov | GCV × diskrepancia | 1,0·10⁻² | 6,8 % | +9 % / +44 % | +1 % / +5 % |
+| Tichonov | GCV | 3,2·10⁻³ | 8,5 % | +36 % / +105 % | +2 % / +16 % |
+| Tichonov | L-krivka | 5,6·10⁻² | 9,0 % | +41 % / +66 % | +15 % / +19 % |
+| nezáporný | GCV × diskrepancia | 3,2·10⁻³ | 4,9 % | +3 % / +16 % | +2 % / +22 % |
+| nezáporný | GCV | 7,8·10⁻⁴ | 5,1 % | +14 % / +84 % | +16 % / +170 % |
+| nezáporný | diskrepancia | 1,8·10⁻² | 6,2 % | +34 % / +125 % | +18 % / +40 % |
+| nezáporný | L-krivka | 5,6·10⁻² | 10,7 % | +132 % / +194 % | +37 % / +46 % |
+
+![Robustnosť pravidiel na 20 realizáciách](vystupy/krok12_robustnost.png)
+
+Poradie pravidiel z menšieho pokusu sa potvrdilo, ale dve veci vidno až tu. Po prvé, hlavná inštancia je mierne netypická realizácia šumu: energia šumu $\|y - H x_{\text{pravda}} - b\|^2$ je 131 367 pri očakávaní 126 868 so smerodajnou odchýlkou asi 3 100, teda o 1,4 smerodajnej odchýlky vyššia (χ²/pixel = 1,028, [`krok2_model.md`](vystupy/krok2_model.md)). Diskrepancia preto na nej volí pre nezáporný model malé λ a vyzerá dobre (+7 %), na typickom šume však volí λ asi päťkrát väčšie, než treba (medián +34 %). Po druhé, GCV pri nezápornom modeli kolíše v λ o viac než dekádu a v najhoršom prípade stratí 84 % v jase a 170 % v RMSE, vždy smerom k príliš malému λ.
+
+GCV a diskrepancia sa mýlia opačným smerom, preto som skúsil ich geometrický priemer $\lambda = \sqrt{\lambda_{\text{GCV}}\,\lambda_{\text{disk}}}$. Pre nezáporný model stráca v mediáne 3 % a najviac 16 %, čo je rovnaké maximum, aké má jedno pevné λ zvolené podľa pravdy. **Ako pravidlo bez pravdy pre nezáporný model preto navrhujem tento priemer**; samotné GCV ostáva použiteľné, ak ide len o jas. Treba k tomu povedať dve výhrady: priemer je heuristika bez teoretického zdôvodnenia a navrhol som ho až po tom, čo som na týchto realizáciách videl opačné chyby oboch pravidiel, takže jeho výsledok je mierne optimistický a patrilo by sa ho overiť na inom výreze snímky.
+
+Najlepšie λ sa medzi realizáciami mení málo (rozptyl 0,16 až 0,26 dekády) a jedno pevné λ pre všetkých 20 realizácií stráca najviac 16 %. Pre tisíc snímok z toho istého mikroskopu by teda stačilo λ nastaviť raz na simulácii so známym σ, $b$ a Poissonovým šumom. Najlepšie λ však závisí od expozície a pozadia (krok 11), takže kalibrácia platí len pre dané podmienky snímania.
 
 ## Vlastný experiment
 
@@ -147,18 +182,57 @@ Otázka: ako sa zmení jas jadier, keď je pozadie odhadnuté o 5 alebo 10 % ved
 
 Chyba pozadia o 1 foton/px je 4 096 fotónov v celom meraní, čo je 9 % signálu jadier. Chyba 10 % preto posunie jas jadier o 9 až 15 %, viac než celá chyba modelu. Tichonov je v dátach lineárny, $\hat x(\hat b) = \hat x(b) - (\hat b - b)\ u$ s $u = (H^\top H+\lambda D^\top D)^{-1}H^\top\mathbf 1$, a predpovedaná zmena biasu ±9,07 % sedí s výpočtom presne. Nezáporný model je citlivejší a nesymetrický (+10,8 % a −12,9 %): pri nadhodnotenom pozadí nemôže chýbajúce fotóny pokryť zápornými hodnotami na pozadí, a tak ich berie z jadier. Keď je $b \ge 0$ ďalšia premenná, cieľ ostáva konvexný kvadratický. Pozadie sa dá odhadnúť vďaka okrajom plnej konvolúcie a nulám v $x$; nezáporný model ho odhadne na 19,74 s chybou jasu 4,8 % (so známym pozadím 4,3 %).
 
+### Richardsonova–Lucyho iterácia
+
+Otázka: kam sa medzi oba modely zaradí klasický algoritmus mikroskopie a dá sa jeho počet iterácií zvoliť bez pravdy? RL maximalizuje Poissonovu vierohodnosť (konvexná úloha), nezápornosť zachováva sama a regularizáciou je počet iterácií ([`krok10_rl.md`](vystupy/krok10_rl.md)).
+
+| metóda | parameter | chyba jasu | bias | RMSE | RMSE pozadia |
+|---|---|---|---|---|---|
+| Tichonov, najlepšie λ pre jas | λ = 2,4·10⁻² | 6,5 % | −0,8 % | 22,8 | 8,6 |
+| nezáporný, najlepšie λ pre jas | λ = 5,6·10⁻³ | 4,3 % | −1,8 % | 16,7 | 2,6 |
+| RL, najlepší počet iterácií pre jas | 155 | 5,3 % | −3,4 % | 17,8 | 2,7 |
+| RL, zastavenie pri χ²/pixel ≤ 1 | 195 | 5,3 % | −3,2 % | 17,9 | 2,7 |
+| RL bez zastavenia | 3 000 | 7,3 % | −3,7 % | 41,8 | 6,7 |
+
+![Richardson–Lucy](vystupy/krok10_rl.png)
+
+RL je medzi oboma modelmi: pozadie má rovnako čisté ako nezáporný model, jas jadier o niečo horší. Bez zastavenia zosilňuje šum (RMSE 41,8 po 3 000 iteráciách). Zastavenie pri χ²/pixel ≤ 1 na hlavnej inštancii vyjde takmer presne na optimum, ale na 20 realizáciách (krok 12) zastaví v mediáne už po 50 iteráciách s chybou jasu 9,0 %, o 62 % horšou než pri najlepšom počte iterácií. Je to ten istý jav ako pri diskrepancii: hlavná inštancia má nadpriemerný šum, takže hranicu χ² = 1 dosiahne neskoro. Nezáporný model s pravidlom bez pravdy (medián 4,9 %) je teda porovnateľný s RL pri najlepšom počte iterácií (medián 5,0 %) a výrazne lepší než RL so zastavením bez pravdy.
+
+### Kedy nezápornosť pomáha menej
+
+Otázka: ako prínos závisí od pozadia, šírky PSF a počtu fotónov? Z pravdy som simuloval 5 meraní na podmienku a oba modely dostali svoje najlepšie λ, aby sa porovnával model, nie voľba parametra ([`krok11_podmienky.md`](vystupy/krok11_podmienky.md)). Prínos je medián pomeru chýb Tichonov / nezáporný.
+
+| podmienka | jas: Tichonov | jas: nezáporný | prínos v jase | nezáporný lepší | prínos v RMSE |
+|---|---|---|---|---|---|
+| zadanie (σ = 2,5, b = 20) | 6,4 % | 4,6 % | 1,51× | 5 z 5 | 1,25× |
+| b = 0 | 5,4 % | 3,0 % | 1,78× | 5 z 5 | 1,23× |
+| b = 100 | 8,9 % | 7,1 % | 1,26× | 4 z 5 | 1,23× |
+| b = 500 | 14,1 % | 16,0 % | 0,97× | 1 z 5 | 1,16× |
+| σ = 1,5 | 4,2 % | 3,1 % | 1,44× | 5 z 5 | 1,20× |
+| σ = 3,5 | 9,0 % | 9,7 % | 0,97× | 2 z 5 | 1,24× |
+| expozícia × 0,1 | 31,2 % | 26,3 % | 0,93× | 2 z 5 | 1,05× |
+| expozícia × 10 | 4,7 % | 1,2 % | 4,06× | 5 z 5 | 1,35× |
+
+![Prínos nezápornosti pri iných podmienkach](vystupy/krok11_podmienky.png)
+
+Prínos v obraze (RMSE) je stabilný, 1,2- až 1,35-násobný, a stráca sa len pri desaťkrát kratšej expozícii. Prínos v jase jadier závisí od pomeru signálu k šumu pozadia: pri pozadí 500, PSF so σ = 3,5 a desatinovej expozícii zmizne, pri desaťnásobnej expozícii je štvornásobný. Hodnoty tesne pod 1 sú pri piatich realizáciách v rámci šumu, znamenajú „žiadny prínos“, nie škodu. Najlepšie λ sa s podmienkami mení až o dekádu.
+
 ## Otázky na zamyslenie
 
 Kde ležia záporné fotóny a čomu orez pomôže? Takmer všetky (97 %) sú na pozadí, väčšina v páse 1 až 3 px okolo jadier. Sú to zákmity lineárneho odhadu pri ostrých hranách jadier na nulovom pozadí, menšia časť je pri okraji výrezu. Orez zlepší vzhľad pozadia, ale len napoly, lebo kladná časť zákmitov ostane. Jas jadier nezlepší, falošný jas na pozadí zvýši z −830 na 4 119 fotónov a optimom nie je. Keby masky jadier zasahovali do pásu zákmitov, orez by jas systematicky nadhodnotil.
 
-Na čom stojí prínos nezápornosti? Na tom, že pravda je riedka (64 % nulových pixelov) a jadrá majú ostré hrany, takže obmedzenie je aktívne na veľkej časti obrazu a dodáva informáciu, ktorú hladkostný trest nemá. Druhý predpoklad je presne známe pozadie. Prínos by bol menší pri hustej snímke s málom pozadia alebo s difúznym signálom medzi jadrami, pri vysokom pozadí, kde šum $\sqrt b$ prekryje signál, pri hladkom objekte alebo užšej PSF (menej zákmitov) a pri zle odhadnutom pozadí, ak sa neodhaduje spolu s $x$ (pri $\hat b = 22$ je nezáporný model horší ako Tichonov).
+Na čom stojí prínos nezápornosti? Na tom, že pravda je riedka (64 % nulových pixelov) a jadrá majú ostré hrany, takže obmedzenie je aktívne na veľkej časti obrazu a dodáva informáciu, ktorú hladkostný trest nemá. Druhý predpoklad je presne známe pozadie. Prínos by bol menší pri hustej snímke s málom pozadia alebo s difúznym signálom medzi jadrami, pri vysokom pozadí, kde šum $\sqrt b$ prekryje signál, pri hladkom objekte a pri zle odhadnutom pozadí, ak sa neodhaduje spolu s $x$ (pri $\hat b = 22$ je nezáporný model horší ako Tichonov). Krok 11 to potvrdzuje číslami: v jase jadier prínos zmizne pri pozadí 500, pri širšej PSF (σ = 3,5) a pri desatinovej expozícii, kým pri užšej PSF (σ = 1,5) ostáva.
 
 Ako spoznať dobré λ bez pravdy? Normované rezíduá $(y - H\hat x - b)/\sqrt{H\hat x + b}$ majú vyzerať ako šum: χ²/pixel okolo 1 a v mape rezíduí žiadne obrysy jadier (obrysy znamenajú príliš veľké λ, χ² výrazne pod 1 príliš malé). Výsledok sa nemá výrazne meniť pri malej zmene λ ani pri novej realizácii šumu a súčet $\hat x$ má sedieť so $\sum(y-b)$. Pravidlá pre model s obmedzením a bez neho neplatia rovnako. Pri nezápornom modeli je fit v λ ešte plochší, takže diskrepancia je menej stabilná, a GCV je len aproximácia cez nenulové pixely. Najlepšie λ sa medzi modelmi líši dva- až štvornásobne, takže λ z Tichonova sa nedá prebrať.
 
 ## Zmeny oproti zadaniu
 
-Model ani vyhodnotenie som nemenil. Maticu $D$ zadanie presne neurčuje; zvolil som prvé diferencie iba medzi pixelmi vnútri výrezu, takže trest nepočíta skok na okraji a netrestá jadrá, ktoré sa okraja dotýkajú. Nezáporný model počítam na 33 hodnotách λ od 10⁻⁴ do 1 namiesto celej mriežky Tichonova (57 hodnôt od 10⁻⁵ do 10²), lebo jedno riešenie trvá asi 22 s a mimo tohto rozsahu je výsledok buď zašumený, alebo úplne rozmazaný. Robustnosť voľby λ pre nezáporný model som kvôli času počítal na 6 realizáciách, hrubej mriežke 13 λ a so solverom OSQP, ktorého presnosť je overená v kontrolách (relatívna duálna medzera do 3·10⁻¹²). $H$ a $D$ sú riedke matice, ale $H^\top H$ a $D^\top D$ (2 304 × 2 304) držím plné, lebo Choleskyho rozklad je pri tejto veľkosti rýchly. Navyše som skúsil pozadie ako neznámu z námetov na rozšírenie.
+Model ani vyhodnotenie som nemenil. Maticu $D$ zadanie presne neurčuje; zvolil som prvé diferencie iba medzi pixelmi vnútri výrezu, takže trest nepočíta skok na okraji a netrestá jadrá, ktoré sa okraja dotýkajú. Nezáporný model počítam na 33 hodnotách λ od 10⁻⁴ do 1 namiesto celej mriežky Tichonova (57 hodnôt od 10⁻⁵ do 10²), lebo jedno riešenie trvá asi 22 s a mimo tohto rozsahu je výsledok buď zašumený, alebo úplne rozmazaný. Robustnosť voľby λ pre nezáporný model som kvôli času počítal na 6 realizáciách, hrubej mriežke 13 λ a so solverom OSQP, ktorého presnosť je overená v kontrolách (relatívna duálna medzera do 3·10⁻¹²). $H$ a $D$ sú riedke matice, ale $H^\top H$ a $D^\top D$ (2 304 × 2 304) držím plné, lebo Choleskyho rozklad je pri tejto veľkosti rýchly. Navyše som skúsil pozadie ako neznámu z námetov na rozšírenie. Kroky 10 až 12 potrebujú stovky riešení nezáporného modelu, preto ich namiesto CVXPY rieši vlastná primárno-duálna aktívna množina (`m03/aktivna_mnozina.py`); každé jej riešenie prechádza kontrolou KKT a na hlavnej inštancii dáva rovnaké najlepšie λ a chyby ako Clarabel (tabuľka pri RL).
 
 ## Testy
 
-`uv run pytest model-uloha` spustí 57 testov: dáta, dopredný model (zhoda s `convolve2d`, zachovanie fotónov, χ² na pravde), Tichonov, metriky, nezáporný model, kontroly optimality, voľba λ (pravidlá nedostanú pravdu) a pozadie. Zámerne pokazené riešenia sú v `tests/test_pokazene_riesenia.py`; okrem pokazených optim tam pokazený dopredný model musí zvýšiť χ². Integračné testy nad `vystupy/cache/` sa bez cache preskočia.
+`uv run pytest model-uloha` spustí testy v `tests/`: dáta, dopredný model (zhoda s `convolve2d`, zachovanie fotónov, χ² na pravde), Tichonov, metriky, nezáporný model, kontroly optimality, voľba λ (pravidlá nedostanú pravdu), pozadie, vlastný riešič (KKT, zhoda s `lsq_linear`) a RL (nezápornosť, rast vierohodnosti). Zámerne pokazené riešenia sú v `tests/test_pokazene_riesenia.py` a `tests/test_aktivna_mnozina.py`; okrem pokazených optim tam pokazený dopredný model musí zvýšiť χ². Integračné testy nad `vystupy/cache/` sa bez cache preskočia.
+
+## Použitie AI
+
+Rozbor zadania, plán, kód, testy a text tohto README vznikli s agentom Claude Code. Overenie: všetky čísla generuje `reseni.py`; optimalitu nezáporného modelu potvrdzujú KKT podmienky, duálna medzera a tri nezávislé riešiče (Clarabel, OSQP, `lsq_linear`), k tomu vlastná aktívna množina, ktorá s CVXPY nezdieľa žiadny kód a dáva rovnaké výsledky; hlavné čísla (χ² na pravde, podmienenosť, najlepšie RMSE a chyby jasu) som si dal prepočítať samostatným skriptom mimo repozitára. Pracovné podklady v angličtine sú v `docs/`.
