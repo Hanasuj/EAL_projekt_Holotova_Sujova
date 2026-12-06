@@ -15,7 +15,7 @@
 | `blackbox/` | řešič společné black-box soutěže (`blackbox/solve.py`) |
 
 ```
-model-uloha/       reseni.py, README.md, data/, vystupy/, testy/test_model.py
+model-uloha/       reseni.py, README.md, data/, vystupy/, m03/, tests/
 simulacni-uloha/   reseni.py, simulator.py a data/ (z archivu úlohy), README.md,
                    vystupy/, testy/test_simulace.py
 blackbox/          solve.py, spust_lokalne.py, README.md, vystupy/, testy/

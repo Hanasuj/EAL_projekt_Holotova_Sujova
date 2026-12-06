@@ -12,7 +12,12 @@ Poradie krokov (každý je samostatná funkcia volaná z main()):
  6 porovnanie Tichonov / orez / nezáporný model,
  7 nezávislá kontrola optimality (KKT, prepočet cieľa, duálna medzera, iné solvery),
  8 voľba lambda bez pravdy (diskrepancia, L-krivka, GCV; robustnosť na nových realizáciách šumu),
- 9 vlastný experiment (pozadie odhadnuté o ±5 % a ±10 % vedľa; pozadie ako neznáma).
+ 9 vlastný experiment (pozadie odhadnuté o ±5 % a ±10 % vedľa; pozadie ako neznáma),
+10 Richardsonova–Lucyho iterácia proti obom modelom,
+11 kedy nezápornosť pomáha menej (iné pozadie, šírka PSF, expozícia),
+12 robustnosť pravidiel voľby lambda na 20 realizáciách šumu.
+Kroky 10 až 12 (m03/doplnky.py) nepoužívajú CVXPY, ale vlastnú aktívnu množinu;
+spolu trvajú niekoľko minút a dajú sa pustiť aj samostatne.
 Na konci vznikne vystupy/suhrn.md: verzie knižníc, časy krokov, kľúčové čísla
 a kontrola, že vznikli všetky očakávané výstupy.
 
@@ -32,6 +37,12 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from m03.data import VYSTUPY_DIR, nacitaj_instanciu  # noqa: E402
+from m03.doplnky import (  # noqa: E402
+    VYSTUPY_DOPLNKOV,
+    krok10_richardson_lucy,
+    krok11_podmienky,
+    krok12_robustnost,
+)
 from m03.model import (  # noqa: E402
     diferencna_matica,
     dopredny_model,
@@ -1345,6 +1356,7 @@ OCAKAVANE_VYSTUPY = [
     "krok8_volba_lambda.md", "krok8_volba_lambda.csv", "krok8_robustnost.csv",
     "krok8_volba_lambda.png", "krok8_robustnost.png",
     "krok9_pozadie.md", "krok9_pozadie.csv", "krok9_jasy_jadier.csv", "krok9_pozadie.png", "krok9_obrazy.png",
+    *VYSTUPY_DOPLNKOV,
 ]
 
 
@@ -1443,6 +1455,9 @@ def main() -> None:
     krok("7 kontrola optimality", krok7_kontrola_optimality, VYSTUPY_DIR, X_tich, nn, prepocitat=p)
     krok("8 voľba λ", krok8_volba_lambda, VYSTUPY_DIR, X_tich, metriky_tich, nn, prepocitat=p)
     krok("9 experiment s pozadím", krok9_experiment_pozadie, VYSTUPY_DIR, metriky_tich, nn, prepocitat=p)
+    krok("10 Richardson–Lucy", krok10_richardson_lucy, VYSTUPY_DIR)
+    krok("11 podmienky", krok11_podmienky, VYSTUPY_DIR)
+    krok("12 robustnosť pravidiel", krok12_robustnost, VYSTUPY_DIR)
     chybaju = suhrn(VYSTUPY_DIR, casy, p)
     print(f"\nVýstupy uložené do {VYSTUPY_DIR} (súhrn: suhrn.md), spolu {sum(c for _, c in casy):.0f} s.")
     if chybaju:

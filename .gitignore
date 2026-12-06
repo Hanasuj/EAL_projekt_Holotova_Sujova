@@ -1,0 +1,4 @@
+__pycache__/
+.pytest_cache/
+# rozbalený archív zadania; dáta patria do model-uloha/data/
+model-uloha/data-M03/
