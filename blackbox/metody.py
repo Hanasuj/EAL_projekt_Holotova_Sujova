@@ -345,11 +345,49 @@ def gradient_fd(ev, x, fx, h, centralny: bool = True):
     return (y - fx) / np.where(sp != 0, sp, 1.0)
 
 
+def hess_fd(ev, x, fx, h):
+    """Hessova matica z konečných diferencií: 2n + n(n-1)/2 vyhodnotení.
+
+    H_ii = (f(x + h e_i) - 2 f(x) + f(x - h e_i)) / h^2,
+    H_ij = (f(x + h e_i + h e_j) - f(x + h e_i) - f(x + h e_j) + f(x)) / h^2.
+    Pri hranici sa krok obráti dovnútra oblasti. Pri nedostatku rozpočtu vráti None.
+    """
+    n = ev.dim
+    x = np.asarray(x, dtype=float)
+    sg = np.where(x + h <= ev.upper, 1.0, -1.0)
+    E = np.eye(n) * (h * sg)[:, None]
+    iu = np.triu_indices(n, 1)
+    X = np.vstack([x + E, x + E[iu[0]] + E[iu[1]], x - E])
+    if ev.zostava() < X.shape[0]:
+        return None
+    Xe, y = ev.hodnot(X)
+    if y.size < X.shape[0]:
+        return None
+    fp, fpp, fm = y[:n], y[n:n + len(iu[0])], y[n + len(iu[0]):]
+    H = np.zeros((n, n))
+    H[iu] = (fpp - fp[iu[0]] - fp[iu[1]] + fx) / h ** 2 * sg[iu[0]] * sg[iu[1]]
+    H = H + H.T
+    # diagonála: bod x - krok mohol byť orezaný – použiť skutočnú vzdialenosť
+    dm = np.abs(np.diag(Xe[n + len(iu[0]):] - x))
+    d = np.where(dm > 0.5 * h,
+                 2 * ((fp - fx) / h + (fm - fx) / np.where(dm > 0, dm, 1.0)) / (h + dm), np.nan)
+    if np.isnan(d).any():
+        d = np.where(np.isnan(d), np.nanmedian(d) if np.isfinite(d).any() else 1.0, d)
+    H[np.arange(n), np.arange(n)] = d
+    return H
+
+
 def bfgs_fd(ev: Vyhodnocovac, x0, f0=None, rozpocet=None, h: float = 1e-5,
             centralny: bool = True, max_krokov_ls: int = 30, alpha0: float = 1.0,
             expanzia: bool = False, tol_f: float = 0.0, max_expanzii: int = 6,
-            parabola: bool = False):
-    """Vráti dôvod ukončenia."""
+            parabola: bool = False, V0=None, stav=None):
+    """Vráti dôvod ukončenia.
+
+    V0   – počiatočný odhad inverznej Hessovej matice (inak jednotková matica
+           so škálovaním po prvom kroku);
+    stav – slovník, do ktorého sa priebežne zapisuje posledný bod ("x", "fx")
+           a naučená matica ("V").
+    """
     n = ev.dim
     koniec = ev.pouzite + _limit(ev, rozpocet)
     x = ev.orez(np.asarray(x0, dtype=float))
@@ -362,9 +400,11 @@ def bfgs_fd(ev: Vyhodnocovac, x0, f0=None, rozpocet=None, h: float = 1e-5,
     g = gradient_fd(ev, x, fx, h, centralny)
     if g is None:
         return "rozpocet"
-    V = np.eye(n)
-    prvy = True
+    V = np.eye(n) if V0 is None else np.array(V0, dtype=float)
+    prvy = V0 is None
     while ev.pouzite < koniec and ev.zostava() > 0:
+        if stav is not None:
+            stav["x"], stav["fx"], stav["V"] = x, fx, V
         d = -V @ g
         sklon = float(g @ d)
         if sklon >= 0:                      # nie je smer klesania – reset

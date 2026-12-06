@@ -420,3 +420,99 @@ presnosť výpočtu.)
 
 - **Interpretácia:** riešič je platný v čistej kópii repozitára aj so staršími verziami knižníc.
 - **Rozhodnutie:** odovzdať verziu E40 bez ďalších zmien kódu.
+
+
+---
+
+# Verzia 2 (po priebežnej kontrole, 4. 12. 2026)
+
+Prostredie: WSL (Linux), Python 3.13, `omm_blackbox` 0.1.0. Diagnostiky mali neobmedzený
+rozpočet a slúžili iba na pochopenie funkcií; súťažné behy majú súťažné rozpočty.
+Výsledok priebežnej kontroly: 4. miesto, priemerné poradie `f2` 3,93 (optimum po 248
+vyhodnoteniach, najlepší 102), `f20` 3,07 (1 507, najlepší 950), `f2000` 4,87 (medzera
+$10^{-0{,}5}$, dva tímy nulová medzera).
+
+## D10 – `f2000`: spektrum efektov, bloky
+
+- Skríning zo stredu, $h \in \{2;\ 0{,}5;\ 0{,}05\}$, inštancie 1, 2, 5: 18 / 17 / 20 silných
+  premenných, ďalšia premenná má efekt o tri rády menší (napr. 32 → 0,053).
+- Test interakcií $I_{ij} = f(\mathbf{x} + h\mathbf{e}_i + h\mathbf{e}_j) - f(\mathbf{x} + h\mathbf{e}_i) - f(\mathbf{x} + h\mathbf{e}_j) + f(\mathbf{x})$
+  v dvoch rôznych bodoch: silné premenné tvoria 4–7 blokov veľkosti 2–4, mimo blokov je
+  $|I_{ij}| \le 4 \cdot 10^{-12}$. Slabé premenné neinteragujú medzi sebou ani so silnými.
+- Kontrola rozkladu (inštancie 1–5): minimum každej slabej premennej zvlášť + multištart
+  v každom bloku zvlášť dá hodnotu, ktorá sa od známeho $f^*$ líši o ≈ $9 \cdot 10^{-9}$.
+- Príčina medzery 0,33 verzie 1: jeden Newtonov krok na slabých premenných získa
+  2,05–2,23 z dostupných 2,35–2,56; spoločná BFGS na všetkých silných premenných
+  zriedka trafí globálne minimum vo všetkých blokoch naraz.
+
+## D11 – `f2000`: tvar slabých premenných a typy blokov
+
+- Profil slabej premennej (201 bodov) a 9 kandidátskych tvarov; iba
+  $a\,(e^{\gamma d} - 1 - \gamma d)/\gamma^2$, $d = x - b$, sedí na ≈ $3{,}5 \cdot 10^{-13}$
+  (ostatné $10^{-4}$ až $10^{-2}$). $|\gamma| \approx 0{,}22$ až $0{,}40$, znamienko sa líši.
+- Opakované parabolické kroky (2 000 vyhodnotení na kolo): zvyšková medzera slabých
+  premenných 0,2 → 0,018 → 0,0023 → $2 \cdot 10^{-4}$ → $5 \cdot 10^{-6}$ (**príliš pomalé**).
+- Bloky sú dvoch typov: presný polynóm 4. stupňa (chyba na testovacích bodoch ≈ $10^{-11}$,
+  2 až mnoho lokálnych miním, niekedy singulárna Hessova matica) a kvadratická miska
+  so zvlnením amplitúdy ≈ 10–25 (1–6 lokálnych miním, medzery 2–50).
+
+## D12 – `f20`: Hessova matica
+
+- V optime plná matica, vlastné čísla 17–20 až 3 700–19 000. Kvadratický model s touto
+  maticou predpovedá hodnotu v náhodnom bode väčšinou na jednotky percent; pozdĺž plochých
+  smerov je funkcia 4. stupňa so zvlnením amplitúdy ≈ 3–6.
+- V náhodnom bode je Hessova matica indefinitná (vlastné čísla až −1 500).
+- Lokálne minimá (medzery 15–365) ležia 3–7 od globálneho, bariéra na spojnici 70–1 000.
+  Z náhodného štartu dosiahne obyčajná BFGS globálne minimum v 75–98 % prípadov podľa inštancie.
+
+## D13 – `f2`: hĺbka jamy a cena dokončenia
+
+- Globálne minimum je o 3,2–5,9 hlbšie než druhé najlepšie (inštancie 1–10); oblasť
+  s hodnotou pod druhým minimom tvorí 0,6–2 % plochy.
+- Podiel behov, v ktorých je aspoň jeden z 5 najlepších vzdialených bodov LHS v povodí
+  globálneho minima: 90 % (30 bodov), 97 % (45), 96 % (60), 97 % (80), 99,5 % (120).
+- Dokončenie z bodu v jame na $10^{-8}$: Nelder–Mead medián 62 vyhodnotení, Newtonova
+  metóda so 6-bodovým modelom 25 (150 behov, žiadne zlyhanie).
+
+## E50 – `f2`: prieskum a počet kandidátov (inštancie 1–25, 20 seedov, 500 behov)
+
+| $n_0$ / kandidáti / ďalšie body | nulová medzera | medián | 75 % | 90 % |
+|---|---:|---:|---:|---:|
+| 50 / 5 / 30 | 95,8 % | 98 | 104 | 157 |
+| 50 / 3 / 20 | 98,0 % | 86 | 92 | 179 |
+| **45 / 3 / 20** (zvolené) | 97,0 % | 81 | 88 | 193 |
+| 40 / 3 / 20 | 96,8 % | 76 | 89 | 194 |
+| 30 / 3 / 20 | 97,4 % | 72 | 138 | 190 |
+| 40 / 2 / 20 | 98,0 % | 70 | 144 | 194 |
+| 120 / 5 / 30 | 98,2 % | 168 | 169 | 174 |
+
+Rozdiely v úspešnosti sú v rozsahu náhodného kolísania (±1,5 %). Menší prieskum zrýchli
+medián, ale viac behov nájde jamu až poistkou (75 % kvantil rastie).
+
+## E51 – `f20`: štartovacia matica BFGS (inštancie 1–25, 6 seedov, 150 behov)
+
+| Varianta | nulová medzera | medián | 75 % | 90 % |
+|---|---:|---:|---:|---:|
+| obyčajná BFGS + spresnenie | 96,7 % | 1 518 | 1 783 | 2 103 |
+| Hessova matica hneď v štarte | 94,0 % | 1 027 | 1 689 | 3 140 |
+| úvod 200 + Hessova matica | 96,0 % | 1 034 | 1 324 | 2 863 |
+| úvod 300 | 94,7 % | 1 048 | 1 302 | 2 461 |
+| **úvod 400** (zvolené) | 96,0 % | 1 114 | 1 308 | 1 625 |
+| úvod 500 | 94,0 % | 1 197 | 1 382 | 1 616 |
+| úvod 650 | 95,3 % | 1 306 | 1 460 | 1 775 |
+
+## E52 – `f20`: neúspešné pokusy
+
+- Hessova matica aj pri opakovaných štartoch: 93 % (štart s Hessovou maticou končí
+  v lokálnom minime častejšie než obyčajná BFGS).
+- „Skoky“ z nájdeného minima s naučenou maticou ($0{,}5\,\delta^\top H \delta \in [30, 300]$): 87 %.
+  Lokálne minimá delia bariéry 70–1 000, skok sa vráti do toho istého minima.
+
+## E53 – porovnanie verzie 1 a verzie 2
+
+Tabuľka je v `README.md`. Pri `f2000` verzia 2 dosahuje nulovú medzeru po ≈ 6 500–6 850
+vyhodnoteniach: 4 001 skríning, ≈ 1 980 štvrtý bod slabých premenných, 78–190 test
+interakcií, ≈ 400–700 bloky. Jediné zlyhanie počas vývoja (inštancia 15) spôsobil prísny
+prah skoku v efektoch (pomer 28 < 30); pravidlo „posledný pomer ≥ 3“ ho odstránilo.
+`pytest blackbox`: 31 testov prešlo. Skúška na umelých funkciách bez očakávanej štruktúry
+(konštanta, lineárna, $|x|$, NaN, optimum na hranici) a na 41 neštandardných rozpočtoch: bez pádu.

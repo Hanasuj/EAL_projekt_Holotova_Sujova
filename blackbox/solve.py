@@ -3,15 +3,17 @@
 Vyhodnotenie vyučujúceho volá ``solve(f, rng_seed)`` pre každú funkciu
 (f2, f20, f2000), niekoľko tajných inštancií a niekoľko seedov algoritmu.
 
-Stratégie (podrobne v docs/navrh_strategii.md a docs/teoria.md):
+Stratégie (druhá verzia, ``strategie2.py``; podrobne v README.md a docs/experimenty.md):
 
-* ``f2``    – latinská hyperkocka (prieskum) + Nelderova–Meadova metóda
-              z niekoľkých navzájom vzdialených štartov (strategie.strategia_f2);
-* ``f20``   – kvázi-Newtonova metóda BFGS s gradientom z konečných
-              diferencií a multištartom (strategie.strategia_f20);
-* ``f2000`` – skríning citlivosti premenných, diagonálny Newtonov krok na
-              slabých premenných a BFGS v podpriestore dôležitých premenných
-              (strategie.strategia_f2000).
+* ``f2``    – malý prieskum latinskou hyperkockou, Newtonova sonda z troch
+              kandidátov a dokončenie Newtonovou metódou; zvyšok rozpočtu je poistka;
+* ``f20``   – krátky úvod BFGS, potom BFGS so štartovacou maticou z Hessovej
+              matice z konečných diferencií; ďalšie štarty ako poistka;
+* ``f2000`` – rozklad na nezávislé časti: slabé premenné uzavretým vzorcom,
+              silné premenné po malých blokoch (polynóm 4. stupňa alebo Newton).
+
+Pri rozpočte menšom, než potrebuje prvá fáza, sa použijú stratégie prvej verzie
+(``strategie.py``).
 
 Technické pravidlá rieši spoločný ``spolocne.Vyhodnocovac`` (orezanie do
 hraníc, neprekročenie rozpočtu). Všetka náhodnosť ide z ``rng_seed``;
@@ -24,6 +26,7 @@ import numpy as np
 
 import metody
 import strategie
+import strategie2
 from spolocne import Vyhodnocovac
 
 # Pri vývoji True: chyba v stratégii sa neskryje. Pri odovzdaní False:
@@ -31,9 +34,9 @@ from spolocne import Vyhodnocovac
 LADENIE = False
 
 STRATEGIE = {
-    "f2": strategie.strategia_f2,
-    "f20": strategie.strategia_f20,
-    "f2000": strategie.strategia_f2000,
+    "f2": strategie2.strategia_f2,
+    "f20": strategie2.strategia_f20,
+    "f2000": strategie2.strategia_f2000,
 }
 
 
@@ -42,8 +45,9 @@ def _vyber_strategiu(f):
         return STRATEGIE[f.name]
     # neznámy názov: rozhodnúť podľa rozmeru
     d = int(f.dim)
-    return strategie.strategia_f2 if d <= 5 else strategie.strategia_f20 if d <= 200 \
-        else strategie.strategia_f2000
+    if d <= 5:
+        return strategie2.strategia_f2
+    return strategie2.strategia_f20 if d <= 200 else strategie2.strategia_f2000
 
 
 def solve(f, rng_seed: int) -> np.ndarray:
